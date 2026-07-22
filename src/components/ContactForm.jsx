@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react'
 import { Send, Upload, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react'
-import { apiFetch } from '../utils/api'
+
+const WEB3FORMS_KEY = '37b62691-b872-4389-af73-97328c3ba0ae'
 
 const services = [
   'Heavy Structural Fabrication',
@@ -65,41 +66,42 @@ export default function ContactForm() {
     setStatus({ type: 'loading', message: 'Submitting engineering request...' })
 
     try {
-      const data = new FormData()
-      data.append('name', formData.name)
-      data.append('phone', formData.phone)
-      data.append('email', formData.email)
-      data.append('service', formData.service)
-      data.append('message', formData.message)
-      if (file) {
-        data.append('attachment', file)
+      const payload = {
+        access_key: WEB3FORMS_KEY,
+        subject: `New Inquiry from ${formData.name} — ${formData.service}`,
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        service: formData.service,
+        message: formData.message,
+        ...(file ? { note: `Attachment requested: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB) — please ask client to email it separately.` } : {}),
       }
 
-      const response = await apiFetch('/api/contact', {
+      const response = await fetch('https://api.web3forms.com/submit', {
         method: 'POST',
-        body: data,
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payload),
       })
 
       const result = await response.json()
 
-      if (response.ok) {
+      if (result.success) {
         setStatus({
           type: 'success',
-          message: 'Inquiry submitted successfully. Our engineering desk will revert within 24 hours. A verification email has been sent.',
+          message: 'Inquiry submitted successfully. Our engineering desk will revert within 24 hours.',
         })
-        // Reset form
         setFormData({ name: '', phone: '', email: '', service: '', message: '' })
         setFile(null)
       } else {
         setStatus({
           type: 'error',
-          message: result.errors ? result.errors.map(err => err.msg).join(', ') : result.message || 'Submission failed.',
+          message: result.message || 'Submission failed. Please try again.',
         })
       }
     } catch (err) {
       setStatus({
         type: 'error',
-        message: 'Could not connect to the backend API. Please verify the server is active.',
+        message: 'Network error. Please check your connection and try again.',
       })
     }
   }
@@ -239,12 +241,12 @@ export default function ContactForm() {
         />
       </div>
 
-      {/* File Upload drag-and-drop simulated block */}
+      {/* File Upload — note only */}
       <div className="flex flex-col gap-2">
         <span className="text-xs uppercase font-heading font-bold tracking-widest text-brand-muted">
           Attach Design blueprints / drawings <span className="text-white/25">(Optional)</span>
         </span>
-        
+
         <input
           ref={fileInputRef}
           type="file"
@@ -263,15 +265,15 @@ export default function ContactForm() {
             <Upload className={`w-6 h-6 ${file ? 'text-brand-gold animate-bounce' : 'text-brand-muted'}`} />
             {file ? (
               <div className="text-sm font-semibold text-white">
-                Selected: <span className="text-brand-gold font-mono">{file.name}</span>
+                Noted: <span className="text-brand-gold font-mono">{file.name}</span>
                 <span className="text-xs text-brand-muted block font-light mt-1">
-                  ({(file.size / 1024 / 1024).toFixed(2)} MB)
+                  We'll request this file via email after reviewing your inquiry.
                 </span>
               </div>
             ) : (
               <div className="text-xs text-brand-muted">
-                <span className="text-white font-semibold">Click to select files</span> (PDF, DOCX, PNG, CAD DXF/DWG files)
-                <span className="block mt-1 font-light opacity-50">Max File Size: 10MB</span>
+                <span className="text-white font-semibold">Click to note a file</span> (PDF, DOCX, PNG, CAD DXF/DWG)
+                <span className="block mt-1 font-light opacity-50">Files will be requested via email after inquiry review.</span>
               </div>
             )}
           </div>
